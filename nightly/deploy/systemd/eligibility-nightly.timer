@@ -1,0 +1,10 @@
+[Unit]
+Description=Run eligibility nightly at ~11pm office time, Mon-Fri
+
+[Timer]
+OnCalendar=Mon..Fri 23:05 America/New_York
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

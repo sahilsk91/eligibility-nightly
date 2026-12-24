@@ -1,0 +1,11 @@
+[Unit]
+Description=Eligibility 6am sheet (build + deliver)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/eligibility-nightly
+EnvironmentFile=/etc/eligibility/elig.env
+ExecStart=/opt/eligibility-nightly/.venv/bin/python run.py report --office all --deliver
+TimeoutStartSec=30min

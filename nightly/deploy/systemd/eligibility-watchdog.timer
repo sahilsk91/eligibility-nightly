@@ -1,0 +1,9 @@
+[Unit]
+Description=Watchdog before the office opens, Mon-Fri
+
+[Timer]
+OnCalendar=Mon..Fri 06:10 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "skills": {
+    "generative-media-director": {
+      "source": "frankxai/awesome-motion-design-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/generative-media-director/SKILL.md",
+      "computedHash": "327864c6aad55885b62d9e6fe7bd77e105f38d2269d27b0b70a5e2afd3f8e4eb"
+    },
+    "motion-director": {
+      "source": "frankxai/awesome-motion-design-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/motion-director/SKILL.md",
+      "computedHash": "538766e74d06db1f9072df201564036710bd4b7d8266d725d2f18010ea29a8a9"
+    },
+    "particle-system": {
+      "source": "iart-ai/webgl-animation-skills",
+      "sourceType": "github",
+      "skillPath": "skills/particle-system/SKILL.md",
+      "computedHash": "e901340854fb896307236638e7333ac23c21483c6cdf79613daec658169f64b7"
+    },
+    "remotion-video-agent": {
+      "source": "frankxai/awesome-motion-design-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/remotion-video-agent/SKILL.md",
+      "computedHash": "b001c74814ec22569e875cda8fa17d90c658d909e21dd6f02a011f152567cc51"
+    },
+    "shader-glsl": {
+      "source": "iart-ai/webgl-animation-skills",
+      "sourceType": "github",
+      "skillPath": "skills/shader-glsl/SKILL.md",
+      "computedHash": "916275255903d5b259a36ef5d71ba010629e37d61325c0cc52b8e2d462c9ef92"
+    },
+    "site-motion-excellence-director": {
+      "source": "frankxai/awesome-motion-design-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/site-motion-excellence-director/SKILL.md",
+      "computedHash": "2a793a1e37cdbbbc08186bd7ff4991ca22de85bce8cba62a7c518c68f8eae04c"
+    },
+    "threejs-animation": {
+      "source": "iart-ai/webgl-animation-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-animation/SKILL.md",
+      "computedHash": "0ba8eea2da421691a047a1a3e4b4d328f513e5a7685edd3da7674b69895afc78"
+    },
+    "web-motion-auditor": {
+      "source": "frankxai/awesome-motion-design-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/web-motion-auditor/SKILL.md",
+      "computedHash": "1d7c75841bee1eccb5dc059033b5e7a6ac44470354bb6771c1239c7884da74c1"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+out/
+incoming/
+config/offices/*.json
+!config/offices/example.json

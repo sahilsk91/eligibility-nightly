@@ -1,0 +1,94 @@
+{
+  "_notes": [
+    "Copy to config/offices/<id>.json and edit. Never put a secret in this file:",
+    "only the NAME of the environment variable that holds it.",
+    "payer_id is the clearinghouse (DentalXChange) payer code, not the payer's display name.",
+    "selectors are optional overrides for the portal automation; omit them to use the generic set.",
+    "csv_path is optional: use it when the OD API key cannot read insurance IDs."
+  ],
+  "id": "main",
+  "name": "Northside Family Dental",
+  "timezone": "America/New_York",
+  "report_token": "REPLACE-WITH-LONG-RANDOM-STRING",
+  "email_to": ["frontdesk@northside.example"],
+  "email_cc": ["office.manager@northside.example"],
+  "report_post_url_env": "REPORT_POST_URL_MAIN",
+  "alert_webhook_env": "ALERT_WEBHOOK_MAIN",
+
+  "open_dental": {
+    "base_url": "https://api.opendental.com/api/v1",
+    "dev_key_env": "OD_DEV_KEY_MAIN",
+    "cust_key_env": "OD_CUST_KEY_MAIN",
+    "clinic_num": null
+  },
+
+  "dentalxchange": {
+    "base_url": "https://api.dentalxchange.com",
+    "eligibility_path": "/eligibility",
+    "username_env": "DXC_USER_MAIN",
+    "password_env": "DXC_PASSWORD_MAIN",
+    "timeout_s": 45
+  },
+
+  "provider": {
+    "npi": "1234567890",
+    "tax_id": "123456789",
+    "first_name": "Dana",
+    "last_name": "North",
+    "entity_type": 1,
+    "address1": "1 Main St",
+    "city": "Springfield",
+    "state": "MA",
+    "zip_code": "01103",
+    "phone": "4135550100"
+  },
+
+  "payers": [
+    {
+      "name": "Delta Dental",
+      "payer_id": "DDPS",
+      "api": true,
+      "aliases": ["delta", "delta dental of ma"]
+    },
+    {
+      "name": "Cigna Dental",
+      "payer_id": "CIGNA",
+      "api": true,
+      "aliases": ["cigna"]
+    },
+    {
+      "name": "MetLife",
+      "payer_id": "METL",
+      "api": true,
+      "aliases": ["met life"],
+      "portal": {
+        "login_url": "https://metlife.example/login",
+        "username_env": "PORTAL_METLIFE_USER",
+        "password_env": "PORTAL_METLIFE_PASS",
+        "selectors": {
+          "login_user": "#username",
+          "login_pass": "#password",
+          "login_submit": "button[type=submit]",
+          "search_member": "#subscriberId",
+          "search_dob": "#dateOfBirth",
+          "search_submit": "#search-button",
+          "result_container": "#eligibility-results",
+          "benefit_rows": "#eligibility-results table tbody tr"
+        }
+      }
+    },
+    {
+      "name": "United Concordia",
+      "payer_id": "",
+      "api": false,
+      "aliases": ["ucci", "united"],
+      "portal": {
+        "login_url": "https://ucci.example/login",
+        "username_env": "PORTAL_UCCI_USER",
+        "password_env": "PORTAL_UCCI_PASS"
+      }
+    }
+  ],
+
+  "csv_path": "incoming/main/schedule.csv"
+}

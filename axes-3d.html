@@ -1,0 +1,531 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Axes &amp; Space</title>
+<style>
+/* Motion plan (motion-director): GSAP timeline teaches the concept — axes grow, point drops,
+   projections draw. Idle auto-orbit. Slider input tweens state. ScrollTrigger reveals steps.
+   Reduced motion: everything appears in final state, camera still draggable. */
+:root {
+  --bg: #0b1020;
+  --bg-soft: #121831;
+  --panel: #161d3a;
+  --line: #2a3358;
+  --fg: #e8ecff;
+  --fg-dim: #9aa6d6;
+  --accent: #ffc857;
+  --x: #fc6255;
+  --y: #7fd76c;
+  --z: #58c4dd;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.6 "Inter", system-ui, sans-serif;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 clamp(24px, 5vh, 64px);
+}
+main { max-width: 880px; margin: 0 auto; }
+h1, h2, h3 {
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+  text-wrap: balance;
+}
+h1 { font-size: clamp(1.9rem, 6vw, 3rem); line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.02em; }
+h2 { font-size: 1.35rem; margin: 0 0 6px; }
+h3 { font-size: 1.02rem; margin: 0 0 4px; }
+p { color: var(--fg-dim); margin: 0 0 14px; max-width: 62ch; }
+.eyebrow {
+  text-transform: uppercase; letter-spacing: 0.18em; font-size: 0.72rem;
+  color: var(--accent); font-weight: 600; margin: 0 0 6px;
+}
+header { padding-block: clamp(28px, 6vh, 56px) 20px; }
+.lede { font-size: 1.06rem; color: var(--fg); max-width: 56ch; }
+
+.scene-wrap {
+  position: relative; border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--bg-soft);
+  aspect-ratio: 4 / 3.4; max-width: 100%;
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.scene-hint {
+  position: absolute; left: 14px; bottom: 12px; font-size: 0.75rem;
+  color: var(--fg-dim); pointer-events: none;
+}
+.stage-caption {
+  position: absolute; left: 14px; top: 12px; right: 120px;
+  font-size: 0.85rem; color: var(--accent); font-weight: 600;
+  opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+}
+.stage-caption.show { opacity: 1; }
+.coord-badge {
+  position: absolute; right: 14px; top: 12px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  border: 1px solid var(--line); border-radius: 8px;
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.85rem;
+  padding: 6px 10px; font-variant-numeric: tabular-nums;
+}
+.coord-badge .cx { color: var(--x); } .coord-badge .cy { color: var(--y); } .coord-badge .cz { color: var(--z); }
+
+.controls {
+  display: flex; flex-wrap: wrap; gap: 18px 28px;
+  border: 1px solid var(--line); border-radius: 14px;
+  padding: 16px 18px; margin-top: 14px; background: var(--panel);
+}
+.ctl { min-width: 150px; flex: 1 1 150px; }
+.ctl label { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--fg-dim); margin-bottom: 6px; }
+.ctl label b { font-family: "JetBrains Mono", ui-monospace, monospace; color: var(--fg); }
+.ctl .cx b { color: var(--x); } .ctl .cy b { color: var(--y); } .ctl .cz b { color: var(--z); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.cx input[type="range"] { accent-color: var(--x); }
+.cy input[type="range"] { accent-color: var(--y); }
+.cz input[type="range"] { accent-color: var(--z); }
+.toggles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.chip {
+  border: 1px solid var(--line); background: transparent; color: var(--fg-dim);
+  border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 0.82rem; cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1c1400; font-weight: 600; }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.replay { margin-left: auto; }
+
+section { margin-top: clamp(36px, 7vh, 64px); }
+.reveal { opacity: 0; transform: translateY(24px); }
+.reveal.in { opacity: 1; transform: none; transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.step-card {
+  display: flex; flex-wrap: wrap; gap: 18px; align-items: center;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
+  padding: 18px; margin-bottom: 14px;
+}
+.step-card .txt { flex: 1 1 320px; min-width: 0; }
+.step-card .viz { flex: 0 1 200px; min-width: 0; margin: 0 auto; }
+.step-card p { margin: 0; font-size: 0.92rem; }
+.num {
+  font-family: "Space Grotesk", sans-serif; font-size: 0.8rem; color: var(--accent);
+  border: 1px solid var(--accent); border-radius: 999px; padding: 2px 10px; margin-right: 10px;
+}
+figure.viz svg { width: 100%; height: auto; display: block; max-width: 100%; }
+.svg-cap { font-size: 0.72rem; color: var(--fg-dim); text-align: center; margin-top: 4px; }
+
+.basis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.basis {
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--panel);
+}
+.basis .sym { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 1.25rem; font-weight: 700; }
+.basis p { font-size: 0.85rem; margin: 4px 0 0; }
+.bx .sym { color: var(--x); } .by .sym { color: var(--y); } .bz .sym { color: var(--z); }
+
+.rule {
+  border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: 10px; padding: 14px 18px; background: var(--panel);
+  font-size: 0.95rem; color: var(--fg);
+}
+code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.9em; }
+.axis-x { color: var(--x); } .axis-y { color: var(--y); } .axis-z { color: var(--z); } .pt { color: var(--accent); }
+
+/* animated SVG step diagrams */
+.draw { stroke-dasharray: 400; stroke-dashoffset: 400; }
+.reveal.in .draw { stroke-dashoffset: 0; transition: stroke-dashoffset 1.4s ease 0.2s; }
+.pop { opacity: 0; transform: scale(0); transform-origin: center; transform-box: fill-box; }
+.reveal.in .pop { opacity: 1; transform: none; transition: opacity 0.4s ease 1.2s, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  .reveal { opacity: 1 !important; transform: none !important; }
+  .draw { stroke-dashoffset: 0 !important; }
+  .pop { opacity: 1 !important; transform: none !important; }
+  .stage-caption { opacity: 0 !important; }
+}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+<main>
+<header>
+  <p class="eyebrow">An interactive lesson</p>
+  <h1>Axes &amp; Space</h1>
+  <p class="lede">How three numbers describe a place in 3D space — from a point on a line to a point in the room you're sitting in. Watch the scene build itself, then drag it.</p>
+</header>
+
+<div class="scene-wrap">
+  <canvas id="scene" aria-label="3D coordinate system with x, y and z axes and a movable point"></canvas>
+  <div class="stage-caption" id="caption"></div>
+  <div class="coord-badge" id="badge">(<span class="cx">0</span>, <span class="cy">0</span>, <span class="cz">0</span>)</div>
+  <div class="scene-hint">drag to rotate · scroll / pinch to zoom</div>
+</div>
+<div class="toggles">
+  <button class="chip" id="t-proj" aria-pressed="true">Dashed projections</button>
+  <button class="chip" id="t-basis" aria-pressed="true">Unit vectors î ĵ k̂</button>
+  <button class="chip" id="t-grid" aria-pressed="true">Grid planes</button>
+  <button class="chip" id="t-spin" aria-pressed="true">Auto-spin</button>
+  <button class="chip" id="t-reset">Reset view</button>
+  <button class="chip replay" id="t-replay">↺ Replay intro</button>
+</div>
+<div class="controls">
+  <div class="ctl cx"><label>× axis <b id="vx">3</b></label><input type="range" id="sx" min="-5" max="5" step="1" value="3"></div>
+  <div class="ctl cy"><label>y axis <b id="vy">2</b></label><input type="range" id="sy" min="-5" max="5" step="1" value="2"></div>
+  <div class="ctl cz"><label>z axis <b id="vz">4</b></label><input type="range" id="sz" min="-5" max="5" step="1" value="4"></div>
+</div>
+
+<section>
+  <h2 class="reveal">Build the dimensions one at a time</h2>
+  <p class="reveal">Each new number unlocks a new direction of freedom. That's all a dimension is: one independent thing you can vary.</p>
+
+  <div class="step-card reveal">
+    <div class="txt">
+      <h3><span class="num">0D</span>A point</h3>
+      <p>No numbers needed — nowhere to move. This dot is the whole universe, the origin before it becomes an origin.</p>
+    </div>
+    <figure class="viz"><svg viewBox="0 0 120 70" role="img" aria-label="a single dot"><circle class="pop" cx="60" cy="35" r="7" fill="#ffc857"/></svg><figcaption class="svg-cap">•</figcaption></figure>
+  </div>
+
+  <div class="step-card reveal">
+    <div class="txt">
+      <h3><span class="num">1D</span>A number line — one axis</h3>
+      <p>Give the point a direction to slide along and you get the <b>× axis</b>. One number now pins down any position: just <span class="mono axis-x">x</span>. Negative means left of the origin, positive right.</p>
+    </div>
+    <figure class="viz"><svg viewBox="0 0 200 70" role="img" aria-label="number line with arrow and ticks"><line class="draw" x1="10" y1="35" x2="185" y2="35" stroke="#9aa6d6" stroke-width="2"/><polygon class="pop" points="195,35 183,29 183,41" fill="#fc6255"/><line x1="60" y1="29" x2="60" y2="41" stroke="#2a3358"/><line x1="110" y1="29" x2="110" y2="41" stroke="#2a3358"/><line x1="160" y1="29" x2="160" y2="41" stroke="#2a3358"/><circle class="pop" cx="110" cy="35" r="6" fill="#ffc857"/><text x="60" y="58" fill="#9aa6d6" font-size="10" text-anchor="middle">−1</text><text x="110" y="58" fill="#9aa6d6" font-size="10" text-anchor="middle">0</text><text x="160" y="58" fill="#9aa6d6" font-size="10" text-anchor="middle">1</text><text class="pop" x="30" y="22" fill="#fc6255" font-size="11">x</text></svg><figcaption class="svg-cap">x = 2 pins the dot</figcaption></figure>
+  </div>
+
+  <div class="step-card reveal">
+    <div class="txt">
+      <h3><span class="num">2D</span>A plane — add the y axis</h3>
+      <p>Turn the line into a flat sheet and raise the <b>y axis</b> from the origin. Now two numbers locate every point on the sheet: <span class="mono">(<span class="axis-x">x</span>, <span class="axis-y">y</span>)</span>. To reach the point, walk <span class="axis-x">x</span> along the first axis, then <span class="axis-y">y</span> along the second.</p>
+    </div>
+    <figure class="viz"><svg viewBox="0 0 200 150" role="img" aria-label="2D plane with a point at (3, 2) and dashed guides"><polygon class="pop" points="30,120 190,120 130,40 10,40" fill="#161d3a" stroke="#2a3358"/><line class="draw" x1="30" y1="120" x2="185" y2="120" stroke="#fc6255" stroke-width="2"/><polygon class="pop" points="195,120 184,115 184,125" fill="#fc6255"/><line class="draw" x1="30" y1="120" x2="30" y2="48" stroke="#7fd76c" stroke-width="2"/><polygon class="pop" points="30,40 25,51 35,51" fill="#7fd76c"/><line class="draw" x1="106" y1="120" x2="106" y2="86" stroke="#ffc857" stroke-dasharray="4 3"/><line class="draw" x1="106" y1="86" x2="30" y2="86" stroke="#ffc857" stroke-dasharray="4 3"/><circle class="pop" cx="106" cy="86" r="6" fill="#ffc857"/><text class="pop" x="112" y="80" fill="#ffc857" font-size="11">(3, 2)</text><text x="188" y="134" fill="#fc6255" font-size="11">x</text><text x="20" y="44" fill="#7fd76c" font-size="11">y</text></svg><figcaption class="svg-cap">walk x, then y</figcaption></figure>
+  </div>
+
+  <div class="step-card reveal">
+    <div class="txt">
+      <h3><span class="num">3D</span>Space — add the z axis</h3>
+      <p>Lift the plane off the floor with the <b>z axis</b>. Three numbers locate any point in space: <span class="mono">(<span class="axis-x">x</span>, <span class="axis-y">y</span>, <span class="axis-z">z</span>)</span>. Different fields disagree on which way z points — mathematicians put it up, graphics engines put y up — but the idea never changes: one number per independent direction.</p>
+    </div>
+    <figure class="viz"><svg viewBox="0 0 200 160" role="img" aria-label="3D axes sketch with z going up"><polygon class="pop" points="35,125 185,125 135,60 10,60" fill="#161d3a" stroke="#2a3358"/><line class="draw" x1="35" y1="125" x2="182" y2="125" stroke="#fc6255" stroke-width="2"/><polygon class="pop" points="192,125 181,120 181,130" fill="#fc6255"/><line class="draw" x1="35" y1="125" x2="35" y2="53" stroke="#7fd76c" stroke-width="2"/><polygon class="pop" points="35,45 30,56 40,56" fill="#7fd76c"/><line class="draw" x1="35" y1="125" x2="78" y2="152" stroke="#58c4dd" stroke-width="2"/><polygon class="pop" points="84,156 70,153 75,146" fill="#58c4dd"/><line class="draw" x1="35" y1="125" x2="95" y2="78" stroke="#ffc857" stroke-dasharray="4 3"/><circle class="pop" cx="95" cy="78" r="6" fill="#ffc857"/><text x="186" y="139" fill="#fc6255" font-size="11">x</text><text x="24" y="50" fill="#7fd76c" font-size="11">y</text><text x="86" y="156" fill="#58c4dd" font-size="11">z</text><text class="pop" x="100" y="72" fill="#ffc857" font-size="11">P</text></svg><figcaption class="svg-cap">the scene above, on paper</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2 class="reveal">î, ĵ, k̂ — the three unit vectors</h2>
+  <p class="reveal">Every coordinate is really two instructions: <b>stretch a unit vector</b>, then <b>add them up</b>. A unit vector is just an arrow of length 1 pointing along its axis. Scale it by the coordinate, and it tells you exactly how far to travel along that direction.</p>
+  <div class="basis-grid">
+    <div class="basis reveal bx"><span class="sym">î</span><p>Points along <span class="axis-x">x</span>: <span class="mono">(1, 0, 0)</span>. Scale by <span class="axis-x">3</span> → move 3 steps along x.</p></div>
+    <div class="basis reveal by"><span class="sym">ĵ</span><p>Points along <span class="axis-y">y</span>: <span class="mono">(0, 1, 0)</span>. Scale by <span class="axis-y">2</span> → move 2 steps along y.</p></div>
+    <div class="basis reveal bz"><span class="sym">k̂</span><p>Points along <span class="axis-z">z</span>: <span class="mono">(0, 0, 1)</span>. Scale by <span class="axis-z">4</span> → move 4 steps up.</p></div>
+  </div>
+  <div class="rule reveal" style="margin-top:16px">
+    The whole point as one sum:&nbsp; <span class="pt mono">P</span> <span class="mono">= <span class="axis-x">3</span>·î + <span class="axis-y">2</span>·ĵ + <span class="axis-z">4</span>·k̂</span> — three scaled arrows chained tip-to-tail from the origin. Drag a slider and watch each arrow stretch smoothly into place.
+  </div>
+</section>
+
+<section>
+  <h2 class="reveal">Reading coordinates as altitude, depth, distance</h2>
+  <p class="reveal">The dashed lines in the scene are projections — the shadow the point casts on each axis. They're the practical way to <i>read off</i> a coordinate: drop to the x axis to get <span class="axis-x">x</span>, drop to y for <span class="axis-y">y</span>, drop to z for <span class="axis-z">z</span>.</p>
+  <p class="reveal">A few places you already use this: a chess move (file, rank), a location on Earth (latitude, longitude, altitude), a pixel on screen (column, row, color-depth), GPS in your phone (three numbers, always).</p>
+</section>
+</main>
+
+<script>
+(function () {
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var canvas = document.getElementById('scene');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false });
+  renderer.setClearColor(0x121831, 1);
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  var theta = 0.85, phi = 1.05, radius = 18;
+  var autoSpin = !reduced;
+  function placeCamera() {
+    camera.position.set(
+      radius * Math.sin(phi) * Math.cos(theta),
+      radius * Math.cos(phi),
+      radius * Math.sin(phi) * Math.sin(theta)
+    );
+    camera.lookAt(0, 0, 0);
+  }
+  placeCamera();
+
+  // ---- animated axis arrows: scale from 0 ----
+  function makeAxis(dir, color) {
+    var g = new THREE.Group();
+    var shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 1, 8),
+      new THREE.MeshBasicMaterial({ color: color })
+    );
+    shaft.position.y = 0.5;
+    var head = new THREE.Mesh(
+      new THREE.ConeGeometry(0.18, 0.5, 12),
+      new THREE.MeshBasicMaterial({ color: color })
+    );
+    head.position.y = 1.25;
+    var inner = new THREE.Group();
+    inner.add(shaft); inner.add(head);
+    inner.scale.set(0.001, 0.001, 0.001);
+    // orient +Y cylinder/cone along dir
+    if (dir.x) inner.rotation.z = -Math.PI / 2;
+    if (dir.z) inner.rotation.x = Math.PI / 2;
+    g.add(inner);
+    scene.add(g);
+    return inner;
+  }
+  var axX = makeAxis({ x: 1 }, 0xfc6255);
+  var axY = makeAxis({ y: 1 }, 0x7fd76c);
+  var axZ = makeAxis({ z: 1 }, 0x58c4dd);
+  var AXIS_LEN = 6.9;
+
+  // grid planes
+  var gridGroup = new THREE.Group();
+  var gm = new THREE.GridHelper(10, 10, 0x2a3358, 0x1c2447);
+  gm.rotation.x = Math.PI / 2; gm.position.y = -0.001;
+  gridGroup.add(gm);
+  var gxy = new THREE.GridHelper(10, 10, 0x2a3358, 0x1c2447);
+  gxy.position.z = -5; gxy.rotation.x = Math.PI / 2;
+  gridGroup.add(gxy);
+  var gyz = new THREE.GridHelper(10, 10, 0x2a3358, 0x1c2447);
+  gyz.position.x = -5; gyz.rotation.z = Math.PI / 2;
+  gridGroup.add(gyz);
+  scene.add(gridGroup);
+
+  // labels via canvas sprites
+  function label(text, color, pos) {
+    var c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    var ctx = c.getContext('2d');
+    ctx.font = '700 84px "JetBrains Mono", monospace';
+    ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 64, 68);
+    var tex = new THREE.CanvasTexture(c);
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+    s.scale.set(0.75, 0.75, 1); s.position.copy(pos);
+    s.material.opacity = 0;
+    scene.add(s);
+    return s;
+  }
+  var lblX = label('x', '#fc6255', new THREE.Vector3(7, 0, 0));
+  var lblY = label('y', '#7fd76c', new THREE.Vector3(0, 7, 0));
+  var lblZ = label('z', '#58c4dd', new THREE.Vector3(0, 0, 7));
+
+  // the point — with pulsing halo
+  var point = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 24, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffc857 })
+  );
+  scene.add(point);
+  var halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 24, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffc857, transparent: true, opacity: 0.35 })
+  );
+  scene.add(halo);
+  if (!reduced) {
+    gsap.to(halo.scale, { x: 2.2, y: 2.2, z: 2.2, duration: 1.4, ease: 'sine.inOut', repeat: -1, yoyo: true });
+    gsap.to(halo.material, { opacity: 0.05, duration: 1.4, ease: 'sine.inOut', repeat: -1, yoyo: true });
+  }
+
+  function dash(a, b) {
+    var g = new THREE.BufferGeometry().setFromPoints([a, b]);
+    var l = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xffc857, dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.85 }));
+    l.computeLineDistances();
+    return l;
+  }
+  var projGroup = new THREE.Group();
+  scene.add(projGroup);
+  var basisGroup = new THREE.Group();
+  scene.add(basisGroup);
+
+  var state = { x: 0, y: 0, z: 0, proj: true, basis: true };
+  var px = document.getElementById('sx'), py = document.getElementById('sy'), pz = document.getElementById('sz');
+  var vx = document.getElementById('vx'), vy = document.getElementById('vy'), vz = document.getElementById('vz');
+  var badge = document.getElementById('badge');
+  var caption = document.getElementById('caption');
+  var targets = { x: 3, y: 2, z: 4 };
+
+  function segArrow(from, dir, mag, color) {
+    if (Math.abs(mag) < 0.01) return null;
+    var d = dir.clone().normalize().multiplyScalar(Math.sign(mag));
+    return new THREE.ArrowHelper(d, from, Math.abs(mag), color, Math.min(0.35, Math.abs(mag) * 0.3), 0.18);
+  }
+  function rebuild() {
+    var P = new THREE.Vector3(state.x, state.y, state.z);
+    point.position.copy(P);
+    halo.position.copy(P);
+    badge.innerHTML = '(<span class="cx">' + Math.round(state.x) + '</span>, <span class="cy">' + Math.round(state.y) + '</span>, <span class="cz">' + Math.round(state.z) + '</span>)';
+    vx.textContent = Math.round(state.x); vy.textContent = Math.round(state.y); vz.textContent = Math.round(state.z);
+
+    projGroup.clear();
+    if (state.proj) {
+      projGroup.add(dash(P, new THREE.Vector3(state.x, 0, 0)));
+      projGroup.add(dash(P, new THREE.Vector3(0, state.y, 0)));
+      projGroup.add(dash(P, new THREE.Vector3(0, 0, state.z)));
+      projGroup.add(dash(P, new THREE.Vector3(state.x, state.y, 0)));
+    }
+    basisGroup.clear();
+    if (state.basis) {
+      var tip1 = new THREE.Vector3(state.x, 0, 0);
+      var tip2 = tip1.clone().add(new THREE.Vector3(0, state.y, 0));
+      segArrow(new THREE.Vector3(0,0,0), new THREE.Vector3(1,0,0), state.x, 0xfc6255);
+      segArrow(tip1, new THREE.Vector3(0,1,0), state.y, 0x7fd76c);
+      segArrow(tip2, new THREE.Vector3(0,0,1), state.z, 0x58c4dd);
+      [[new THREE.Vector3(0,0,0), tip1], [tip1, tip2], [tip2, P]].forEach(function (s) {
+        var g = new THREE.BufferGeometry().setFromPoints(s);
+        basisGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffc857, transparent: true, opacity: 0.35 })));
+      });
+    }
+  }
+  rebuild();
+
+  // tweened slider state — the point glides instead of teleporting
+  function slide(which, input) {
+    input.addEventListener('input', function () {
+      targets[which] = +input.value;
+      gsap.to(state, { [which]: targets[which], duration: 0.5, ease: 'power2.out', overwrite: 'auto', onUpdate: rebuild });
+    });
+  }
+  slide('x', px); slide('y', py); slide('z', pz);
+
+  function toggle(id, key) {
+    var b = document.getElementById(id);
+    b.addEventListener('click', function () {
+      state[key] = !state[key];
+      b.setAttribute('aria-pressed', state[key]);
+      rebuild();
+    });
+  }
+  toggle('t-proj', 'proj'); toggle('t-basis', 'basis');
+  document.getElementById('t-grid').addEventListener('click', function () {
+    var on = !gridGroup.visible;
+    gridGroup.visible = on;
+    this.setAttribute('aria-pressed', on);
+    if (!reduced) gsap.fromTo(gridGroup.scale, { x: 0.6, y: 0.6, z: 0.6 }, { x: 1, y: 1, z: 1, duration: 0.5, ease: 'back.out(1.7)' });
+  });
+  var spinBtn = document.getElementById('t-spin');
+  spinBtn.setAttribute('aria-pressed', autoSpin);
+  spinBtn.addEventListener('click', function () {
+    autoSpin = !autoSpin;
+    this.setAttribute('aria-pressed', autoSpin);
+  });
+  document.getElementById('t-reset').addEventListener('click', function () {
+    if (!reduced) {
+      gsap.to({ }, { duration: 0 });
+      var o = { t: theta, p: phi, r: radius };
+      gsap.to(o, { t: 0.85, p: 1.05, r: 18, duration: 0.9, ease: 'power3.inOut',
+        onUpdate: function () { theta = o.t; phi = o.p; radius = o.r; placeCamera(); } });
+    } else { theta = 0.85; phi = 1.05; radius = 18; placeCamera(); }
+  });
+
+  // ---- the intro timeline: build the world, narrated ----
+  var tl;
+  function playIntro() {
+    if (tl) tl.kill();
+    state.x = 0; state.y = 0; state.z = 0; rebuild();
+    axX.scale.set(0.001, 0.001, 0.001);
+    axY.scale.set(0.001, 0.001, 0.001);
+    axZ.scale.set(0.001, 0.001, 0.001);
+    lblX.material.opacity = 0; lblY.material.opacity = 0; lblZ.material.opacity = 0;
+    point.scale.set(0.001, 0.001, 0.001); halo.scale.set(0.001, 0.001, 0.001);
+    gridGroup.scale.set(0.6, 0.6, 0.6);
+    var g = gridGroup.children;
+    g.forEach(function (c) { if (c.material) { c.material.transparent = true; c.material.opacity = 0; } });
+
+    function cap(text, show) {
+      if (reduced) return;
+      caption.textContent = text;
+      caption.classList.toggle('show', !!show);
+    }
+    tl = gsap.timeline({ onComplete: function () { cap('', false); } });
+    if (reduced) {
+      axX.scale.set(1, AXIS_LEN, 1); axY.scale.set(1, AXIS_LEN, 1); axZ.scale.set(1, AXIS_LEN, 1);
+      lblX.material.opacity = 1; lblY.material.opacity = 1; lblZ.material.opacity = 1;
+      point.scale.set(1,1,1); halo.scale.set(1,1,1);
+      gridGroup.scale.set(1,1,1);
+      g.forEach(function (c) { if (c.material) c.material.opacity = 1; });
+      gsap.to(state, { x: 3, y: 2, z: 4, duration: 0.01, onUpdate: rebuild });
+      return;
+    }
+    tl.call(function () { cap('0D — start with nothing but a point…', true); }, null, 0.2);
+    tl.to(point.scale, { x: 1, y: 1, z: 1, duration: 0.7, ease: 'back.out(2.5)' }, 0.2);
+    tl.to(halo.scale, { x: 1, y: 1, z: 1, duration: 0.01 }, 0.2);
+    tl.call(function () { cap('1D — grow an axis: now one number is enough', true); }, null, 1.1);
+    tl.to(axX.scale, { x: 1, y: AXIS_LEN, z: 1, duration: 1.0, ease: 'power3.out' }, 1.1);
+    tl.to(lblX.material, { opacity: 1, duration: 0.4 }, 1.8);
+    tl.call(function () { cap('2D — a second axis opens a plane', true); }, null, 2.3);
+    tl.to(axY.scale, { x: 1, y: AXIS_LEN, z: 1, duration: 1.0, ease: 'power3.out' }, 2.3);
+    tl.to(lblY.material, { opacity: 1, duration: 0.4 }, 3.0);
+    tl.call(function () { cap('3D — the third axis lifts you into space', true); }, null, 3.5);
+    tl.to(axZ.scale, { x: 1, y: AXIS_LEN, z: 1, duration: 1.0, ease: 'power3.out' }, 3.5);
+    tl.to(lblZ.material, { opacity: 1, duration: 0.4 }, 4.2);
+    tl.to(gridGroup.scale, { x: 1, y: 1, z: 1, duration: 0.8, ease: 'power2.out' }, 4.3);
+    g.forEach(function (c, i) {
+      tl.to(c.material, { opacity: 1, duration: 0.6 }, 4.4 + i * 0.15);
+    });
+    tl.call(function () { cap('P = 3î + 2ĵ + 4k̂ — three numbers, one place', true); }, null, 5.2);
+    tl.to(state, { x: 3, duration: 1.0, ease: 'power2.inOut', onUpdate: rebuild }, 5.2);
+    tl.to(state, { y: 2, duration: 1.0, ease: 'power2.inOut', onUpdate: rebuild }, 6.0);
+    tl.to(state, { z: 4, duration: 1.0, ease: 'power2.inOut', onUpdate: rebuild }, 6.8);
+  }
+  playIntro();
+  document.getElementById('t-replay').addEventListener('click', playIntro);
+
+  // orbit interaction — pauses auto-spin while dragging
+  var dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+  canvas.addEventListener('pointerdown', function (e) {
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    theta -= (e.clientX - lastX) * 0.008;
+    phi -= (e.clientY - lastY) * 0.008;
+    phi = Math.max(0.15, Math.min(Math.PI - 0.15, phi));
+    lastX = e.clientX; lastY = e.clientY;
+    placeCamera();
+  });
+  canvas.addEventListener('pointerup', function () { dragging = false; });
+  canvas.addEventListener('pointercancel', function () { dragging = false; });
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    radius = Math.max(8, Math.min(34, radius + e.deltaY * 0.02));
+    placeCamera();
+  }, { passive: false });
+  canvas.addEventListener('touchmove', function (e) {
+    if (e.touches.length === 2) {
+      var dx = e.touches[0].clientX - e.touches[1].clientX;
+      var dy = e.touches[0].clientY - e.touches[1].clientY;
+      var d = Math.hypot(dx, dy);
+      if (pinchDist) {
+        radius = Math.max(8, Math.min(34, radius - (d - pinchDist) * 0.05));
+        placeCamera();
+      }
+      pinchDist = d;
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchend', function () { pinchDist = 0; });
+
+  function resize() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== w || canvas.height !== h) {
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+  }
+  window.addEventListener('resize', resize);
+
+  (function loop() {
+    resize();
+    if (autoSpin && !dragging) { theta += 0.0035; placeCamera(); }
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  })();
+
+  // scroll reveals — IntersectionObserver, no library needed
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+  if (reduced) document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+})();
+</script>

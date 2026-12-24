@@ -1,0 +1,12 @@
+[Unit]
+Description=Eligibility nightly intake + check loop
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/eligibility-nightly
+EnvironmentFile=/etc/eligibility/elig.env
+ExecStart=/opt/eligibility-nightly/.venv/bin/python run.py nightly --office all
+TimeoutStartSec=4h
+Nice=5

@@ -1,0 +1,11 @@
+[Unit]
+Description=Eligibility watchdog (payer failure rate, missed runs)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/eligibility-nightly
+EnvironmentFile=/etc/eligibility/elig.env
+ExecStart=/opt/eligibility-nightly/.venv/bin/python run.py watchdog --office all
+TimeoutStartSec=15min

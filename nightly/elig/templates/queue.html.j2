@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ office.name }} — exception queue</title>
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --line:#dbe2ea; --paper:#fff;
+          --red:#b91c1c; --amber:#92400e; --slate:#334155; --green:#166534; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:26px 20px 70px; background:#f5f7fa; color:var(--ink);
+         font:14px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  header { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap;
+           gap:10px; border-bottom:2px solid var(--ink); padding-bottom:10px; }
+  h1 { font-size:20px; margin:0; }
+  .meta { color:var(--muted); font-size:12.5px; }
+  a { color:#1d4ed8; }
+  .empty { margin-top:22px; padding:22px; background:var(--paper); border:1px dashed var(--line);
+           border-radius:10px; color:var(--muted); }
+  .card { background:var(--paper); border:1px solid var(--line); border-radius:12px;
+          padding:14px 16px; margin-top:14px; }
+  .card.done { opacity:.62; }
+  .top { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:10.5px;
+          font-weight:700; letter-spacing:.04em; border:1px solid currentColor; }
+  .who { font-weight:650; font-size:15px; }
+  .facts { color:var(--muted); font-size:12.5px; margin-top:3px; }
+  .why { margin-top:8px; font-size:13px; }
+  .why b { color:var(--amber); }
+  form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;
+         padding-top:10px; border-top:1px solid #eef2f6; }
+  select, input[type=text] { border:1px solid var(--line); border-radius:8px; padding:7px 9px;
+         font:inherit; background:#fff; }
+  input[type=text] { min-width:220px; flex:1; }
+  button { border:1px solid var(--ink); background:var(--ink); color:#fff; border-radius:8px;
+           padding:7px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--ink); }
+  .shot { font-size:12px; color:var(--muted); }
+  .resolved { color:var(--green); font-size:12.5px; }
+  .count { font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>{{ office.name }} — exception queue</h1>
+      <div class="meta">Run {{ run_id or '—' }} ·
+        <span class="count">{{ items | selectattr('resolved', 'equalto', false) | list | length }}</span> open
+        {% if show_resolved %}· showing resolved too{% endif %}
+      </div>
+    </div>
+    <div class="meta">
+      <a href="/o/{{ office.id }}/{{ token }}/">Morning sheet</a> ·
+      <a href="/o/{{ office.id }}/{{ token }}/queue?run_id={{ run_id }}&show_resolved={{ 0 if show_resolved else 1 }}">
+        {{ 'Hide resolved' if show_resolved else 'Show resolved' }}</a>
+    </div>
+  </header>
+
+  {% if not items %}
+    <div class="empty">Nothing in the queue for this run. Every row came back clean.</div>
+  {% endif %}
+
+  {% for it in items %}
+  <div class="card {% if it.resolved %}done{% endif %}">
+    <div class="top">
+      <div>
+        <div class="who">{{ it.name }}
+          <span class="pill" style="color:{{ '#b91c1c' if it.effective_status == 'CANNOT_VERIFY' else ('#92400e' if it.effective_status == 'NEEDS_ATTENTION' else ('#334155' if it.effective_status == 'INACTIVE' else '#166534')) }}">
+            {{ it.effective_status.replace('_',' ') }}</span>
+          {% if it.resolution_action %}<span class="pill" style="color:#166534">{{ action_label.get(it.resolution_action, it.resolution_action) }}</span>{% endif %}
+        </div>
+        <div class="facts">DOB {{ it.dob or '—' }} · {{ it.payer or '—' }} · appt {{ it.appt_date or '—' }}
+          · member {{ it.member_id or '—' }} · group {{ it.group_no or '—' }} · via {{ it.channel or '—' }}</div>
+      </div>
+      <div class="meta">#{{ it.patient_id }}{% if it.screenshot %} ·
+        <a class="shot" href="/o/{{ office.id }}/{{ token }}/artifact?path={{ it.screenshot }}">screenshot</a>{% endif %}</div>
+    </div>
+
+    <div class="why"><b>Why:</b> {{ it.reasons | join('; ') if it.reasons else '—' }}
+      {% if it.note %}<div class="facts">{{ it.note }}</div>{% endif %}</div>
+
+    {% if it.resolution_action %}
+      <div class="resolved">Resolved: {{ action_label.get(it.resolution_action, it.resolution_action) }}
+        {% if it.resolved_by %}by {{ it.resolved_by }}{% endif %}
+        {% if it.resolution_note %}— “{{ it.resolution_note }}”{% endif %}
+        <span class="facts">{{ it.resolved_at }}</span></div>
+      <form method="post" action="/o/{{ office.id }}/{{ token }}/unresolve">
+        <input type="hidden" name="patient_id" value="{{ it.patient_id }}">
+        <input type="hidden" name="run_id" value="{{ run_id }}">
+        <button class="ghost" type="submit">Undo resolution</button>
+      </form>
+    {% else %}
+      <form method="post" action="/o/{{ office.id }}/{{ token }}/resolve">
+        <input type="hidden" name="patient_id" value="{{ it.patient_id }}">
+        <input type="hidden" name="run_id" value="{{ run_id }}">
+        <select name="action">
+          {% for a in actions %}<option value="{{ a }}">{{ action_label.get(a, a) }}</option>{% endfor %}
+        </select>
+        <select name="status_override">
+          <option value="">(status: use correction if any)</option>
+          {% for s in statuses %}<option value="{{ s }}">{{ s.replace('_',' ') }}</option>{% endfor %}
+        </select>
+        <input type="text" name="note" placeholder="note for the morning sheet">
+        <input type="text" name="resolved_by" placeholder="your name" style="min-width:120px;flex:0 0 140px">
+        <button type="submit">Save</button>
+      </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+</body>
+</html>

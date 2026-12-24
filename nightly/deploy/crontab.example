@@ -1,0 +1,22 @@
+# /etc/cron.d/eligibility  (or the office user's crontab -e)
+# Times are the OFFICE's local time; run cron in that timezone too.
+CRON_TZ=America/New_York
+SHELL=/bin/bash
+ELIG_HOME=/opt/eligibility-nightly
+ELIG_PY=/opt/eligibility-nightly/.venv/bin/python
+ELIG_ENV=/etc/eligibility/elig.env
+
+# 1. intake + check loop, weeknights ~11pm (tomorrow + next 2 days)
+5 23 * * 0-4  cd $ELIG_HOME && set -a && . $ELIG_ENV && set +a && $ELIG_PY run.py nightly --office all        >> /var/log/eligibility/nightly.log 2>&1
+
+# 2. the 6am sheet: rebuild AFTER the exception queue edits, then send
+45 5 * * 1-5  cd $ELIG_HOME && set -a && . $ELIG_ENV && set +a && $ELIG_PY run.py report --office all --deliver >> /var/log/eligibility/morning.log 2>&1
+
+# 3. watchdog: payer failure rates (kill switch) + did the run happen at all
+10 6 * * 1-5  cd $ELIG_HOME && set -a && . $ELIG_ENV && set +a && $ELIG_PY run.py watchdog --office all      >> /var/log/eligibility/watchdog.log 2>&1
+
+# 4. an extra run mid-morning for offices that book same-day (optional)
+# 30 9 * * 1-5  ... nightly --office all
+
+# 5. retention: trim old sheets, screenshots and raw payer payloads (weekly)
+0 3 * * 0     cd $ELIG_HOME && set -a && . $ELIG_ENV && set +a && $ELIG_PY run.py purge --days 30             >> /var/log/eligibility/purge.log 2>&1

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ r.office.name }} — eligibility sheet</title>
+<style>
+  :root {
+    --ink: #0f172a; --muted: #64748b; --line: #dbe2ea; --paper: #ffffff;
+    --red: #b91c1c; --amber: #92400e; --slate: #334155; --green: #166534;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 22px 60px; background: #f5f7fa; color: var(--ink);
+         font: 14px/1.45 ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; gap: 14px; align-items: baseline;
+           justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
+  h1 { font-size: 21px; margin: 0; letter-spacing: -0.01em; }
+  .meta { color: var(--muted); font-size: 12.5px; }
+  .counts { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 22px; }
+  .count { background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+           padding: 10px 14px; min-width: 132px; }
+  .count b { display: block; font-size: 24px; line-height: 1.1; }
+  .count span { color: var(--muted); font-size: 12px; }
+  .c-verify b { color: var(--green); } .c-attn b { color: var(--amber); }
+  .c-fail b { color: var(--red); } .c-inact b { color: var(--slate); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em;
+       color: var(--muted); margin: 26px 0 8px; }
+  table { width: 100%; border-collapse: collapse; background: var(--paper);
+          border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; vertical-align: top; border-bottom: 1px solid #eef2f6; }
+  th { background: #eef2f7; font-size: 11px; text-transform: uppercase;
+       letter-spacing: .06em; color: #475569; }
+  tr:last-child td { border-bottom: none; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px;
+          font-weight: 700; letter-spacing: .04em; border: 1px solid currentColor; white-space: nowrap; }
+  .who { font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .why { max-width: 320px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  details ul { margin: 6px 0 0 16px; padding: 0; }
+  .resolved { color: var(--green); font-size: 12px; }
+  .chip { font-size: 11px; color: var(--muted); border: 1px solid var(--line);
+          border-radius: 6px; padding: 1px 6px; }
+  footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line);
+           color: var(--slate); font-size: 12.5px; }
+  footer p { margin: 2px 0; }
+  .empty { padding: 18px; background: var(--paper); border: 1px dashed var(--line);
+           border-radius: 10px; color: var(--muted); }
+  @media print { body { background: #fff; padding: 0; } .counts { gap: 6px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>{{ r.office.name }} — tomorrow's eligibility sheet</h1>
+      <div class="meta">Run {{ r.run_id }} · generated {{ generated }} · {{ r.total }} patients</div>
+    </div>
+    <div class="meta">
+      <a href="/o/{{ r.office.id }}/{{ r.office.report_token }}/queue">Exception queue</a>
+      {% if r.pdf_path %} · <a href="/o/{{ r.office.id }}/{{ r.office.report_token }}/latest/sheet.pdf">PDF</a>{% endif %}
+    </div>
+  </header>
+
+  {% set c = r.counts %}
+  <div class="counts">
+    <div class="count c-verify"><b>{{ c.get('VERIFIED', 0) }}</b><span>verified</span></div>
+    <div class="count c-attn"><b>{{ c.get('NEEDS_ATTENTION', 0) }}</b><span>need attention</span></div>
+    <div class="count c-fail"><b>{{ c.get('CANNOT_VERIFY', 0) }}</b><span>could not verify</span></div>
+    <div class="count c-inact"><b>{{ c.get('INACTIVE', 0) }}</b><span>inactive</span></div>
+  </div>
+
+  <h2>Action needed — {{ r.problems | length }}</h2>
+  {% if r.problems %}
+  <table>
+    <thead>
+      <tr>
+        <th style="width:112px">Status</th><th>Patient</th><th>Appt</th><th>Payer</th>
+        <th>Member / Group</th><th class="why">What to check</th><th>Channel</th><th>Plan</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for row in r.problems %}
+      <tr style="background:{{ row.bg }}">
+        <td><span class="pill" style="color:{{ row.color }}">{{ row.status_label }}</span></td>
+        <td>
+          <div class="who">{{ row.name }}</div>
+          <div class="sub">DOB {{ row.dob or '—' }}{% if row.resolution %} · <span class="resolved">{{ row.resolution }}</span>{% endif %}</div>
+        </td>
+        <td>{{ row.appt_date }}</td>
+        <td>{{ row.payer }}</td>
+        <td><div>{{ row.member_id or '—' }}</div><div class="sub">{{ row.group_no or '—' }}</div></td>
+        <td class="why">{{ row.reasons or '—' }}</td>
+        <td><span class="chip">{{ row.channel }}</span></td>
+        <td>
+          {{ row.plan or '—' }}
+          {% if row.effective %}<div class="sub">{{ row.effective }}</div>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Nothing needs a human. All rows came back clean.</div>
+  {% endif %}
+
+  <h2>Verified — {{ (r.rows | length) - (r.problems | length) }}</h2>
+  {% if (r.rows | length) > (r.problems | length) %}
+  <table>
+    <thead>
+      <tr><th>Patient</th><th>DOB</th><th>Appt</th><th>Payer</th><th>Member / Group</th><th>Plan</th><th>Benefits</th></tr>
+    </thead>
+    <tbody>
+    {% for row in r.rows if row.status == 'VERIFIED' %}
+      <tr>
+        <td class="who">{{ row.name }}
+          {% if row.resolution %}<div class="sub resolved">{{ row.resolution }}</div>{% endif %}
+        </td>
+        <td>{{ row.dob }}</td>
+        <td>{{ row.appt_date }}</td>
+        <td>{{ row.payer }}</td>
+        <td><div>{{ row.member_id }}</div><div class="sub">{{ row.group_no }}</div></td>
+        <td>{{ row.plan }}{% if row.effective %}<div class="sub">{{ row.effective }}</div>{% endif %}</td>
+        <td>
+          {% if row.benefits %}
+          <details><summary>{{ row.benefits | length }} line(s)</summary>
+            <ul>{% for b in row.benefits %}<li>{{ b }}</li>{% endfor %}</ul>
+          </details>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">No verified rows yet.</div>
+  {% endif %}
+
+  <footer>
+    {% for line in r.footer_lines %}<p>{{ line }}</p>{% endfor %}
+  </footer>
+</div>
+</body>
+</html>

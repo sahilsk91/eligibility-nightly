@@ -1,0 +1,360 @@
+<title>Three Axes, One Point</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{
+  --bg:#0e1116; --surface:#151a21; --line:#262d38;
+  --fg:#e8ecf1; --muted:#8b93a1;
+  --x:#FFD54F; --y:#66BB6A; --z:#42A5F5; --hot:#EF5350;
+  color-scheme:dark;
+}
+/* Dark single-theme "screen" world: the 3b1b stage colors the whole page */
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font:15px/1.65 Inter,system-ui,sans-serif;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 clamp(24px,4vw,56px);
+}
+.wrap{max-width:1100px;margin:0 auto}
+.eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:clamp(24px,4vw,44px) 0 8px}
+h1{font:700 clamp(28px,5vw,44px)/1.1 "Space Grotesk",Inter,sans-serif;margin:0 0 8px;text-wrap:balance}
+.lede{color:var(--muted);max-width:65ch;margin:0 0 clamp(18px,3vw,28px)}
+.axis-legend{display:flex;gap:14px;flex-wrap:wrap;font-family:"Space Grotesk",sans-serif;font-weight:600;margin-bottom:clamp(18px,3vw,28px)}
+.axis-legend span{display:inline-flex;align-items:center;gap:6px}
+.axis-legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.stage{
+  position:relative;background:var(--surface);border:1px solid var(--line);
+  border-radius:14px;overflow:hidden;
+}
+#cv{display:block;width:100%;height:min(62vh,560px);touch-action:none}
+.caption{
+  position:absolute;left:14px;top:12px;right:14px;pointer-events:none;
+  font:600 14px/1.4 "Space Grotesk",sans-serif;color:var(--fg);
+  text-shadow:0 1px 8px rgba(0,0,0,.7);
+}
+.hint{position:absolute;right:14px;bottom:10px;font-size:11px;color:var(--muted)}
+.deck{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+@media(min-width:820px){.deck{grid-template-columns:minmax(0,1fr) 260px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h2{font:600 17px/1.3 "Space Grotesk",sans-serif;margin:0 0 8px}
+.card p{margin:0 0 10px;color:var(--fg)}
+.card .takeaway{color:var(--hot);font-weight:600}
+.nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{
+  font:600 14px Inter,sans-serif;color:var(--fg);background:var(--line);
+  border:1px solid var(--line);border-radius:999px;padding:9px 18px;cursor:pointer
+}
+button:hover{border-color:var(--muted)}
+button:focus-visible{outline:2px solid var(--z);outline-offset:2px}
+.dots{display:flex;gap:6px;margin-left:auto}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--fg)}
+.formula{font-family:"Space Grotesk",sans-serif;font-size:18px;margin:10px 0 2px}
+.formula b{font-weight:700}
+.formula .ix{color:var(--x)}.formula .iy{color:var(--y)}.formula .iz{color:var(--z)}
+footer{margin-top:26px;color:var(--muted);font-size:13px;max-width:65ch}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div class="wrap">
+  <p class="eyebrow">An interactive explainer</p>
+  <h1>Three Axes, One Point</h1>
+  <p class="lede">How the x, y and z axes interlock into a 3D scale — and how any point in space is just three numbers, one per axis.</p>
+  <div class="axis-legend">
+    <span><i style="background:var(--x)"></i>x axis</span>
+    <span><i style="background:var(--y)"></i>y axis</span>
+    <span><i style="background:var(--z)"></i>z axis</span>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="caption" id="caption"></div>
+    <div class="hint">drag to orbit · scroll to zoom</div>
+  </div>
+
+  <div class="deck">
+    <div class="card">
+      <h2 id="chapTitle"></h2>
+      <div id="chapBody"></div>
+      <p class="takeaway" id="chapTake"></p>
+    </div>
+    <div class="card">
+      <div class="nav">
+        <button id="prev">← Back</button>
+        <button id="next">Next →</button>
+        <div class="dots" id="dots"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Unit vectors and tip-to-tail addition follow the classic 3Blue1Brown treatment — everything on this page is drag-and-explore, so the picture is the proof.</footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.147.0/three.min.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const C={x:0xFFD54F,y:0x66BB6A,z:0x42A5F5,hot:0xEF5350,grid:0x2a3140,muted:0x8b93a1};
+
+// renderer / scene
+const canvas=$("cv");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x151a21);
+const cam=new THREE.PerspectiveCamera(40,1,0.1,100);
+cam.position.set(7.5,5.5,9);
+// minimal orbit (yaw/pitch/zoom) — avoids module OrbitControls
+let yaw=0.72,pitch=0.52,dist=13.2,tyaw=yaw,tpitch=pitch,tdist=dist;
+function aimCam(){
+  cam.position.set(
+    dist*Math.cos(pitch)*Math.sin(yaw),
+    dist*Math.sin(pitch),
+    dist*Math.cos(pitch)*Math.cos(yaw));
+  cam.lookAt(0,0.8,0);
+}
+let drag=null;
+canvas.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointermove",e=>{if(!drag)return;tyaw+=(e.clientX-drag.x)*0.006;tpitch=Math.min(1.35,Math.max(0.12,tpitch+(e.clientY-drag.y)*0.006));drag={x:e.clientX,y:e.clientY}});
+canvas.addEventListener("pointerup",()=>drag=null);
+canvas.addEventListener("pointercancel",()=>drag=null);
+canvas.addEventListener("wheel",e=>{e.preventDefault();tdist=Math.min(24,Math.max(6,tdist+e.deltaY*0.02))},{passive:false});
+// pinch
+let pinch=null;
+canvas.addEventListener("touchstart",e=>{if(e.touches.length===2){pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}},{passive:true});
+canvas.addEventListener("touchmove",e=>{if(e.touches.length===2&&pinch){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);tdist=Math.min(24,Math.max(6,tdist*pinch/d));pinch=d}},{passive:true});
+canvas.addEventListener("touchend",()=>pinch=null);
+
+scene.add(new THREE.AmbientLight(0xffffff,0.55));
+const dl=new THREE.DirectionalLight(0xffffff,0.9);dl.position.set(5,8,4);scene.add(dl);
+
+// floor grid
+const grid=new THREE.GridHelper(12,12,C.grid,C.grid);
+grid.material.transparent=true;grid.material.opacity=0.35;grid.position.y=-0.01;
+scene.add(grid);
+
+// axes through origin (bright, labeled)
+function axisLine(dir,color){
+  const g=new THREE.BufferGeometry().setFromPoints([dir.clone().multiplyScalar(-5),dir.clone().multiplyScalar(5)]);
+  const m=new THREE.LineBasicMaterial({color});
+  const l=new THREE.Line(g,m);scene.add(l);return l;
+}
+axisLine(new THREE.Vector3(1,0,0),C.x);
+axisLine(new THREE.Vector3(0,1,0),C.y);
+axisLine(new THREE.Vector3(0,0,1),C.z);
+
+function makeLabel(text,color,cls){
+  const d=document.createElement("div");
+  d.className="vec-label "+(cls||"");
+  d.style.cssText="position:absolute;font:700 15px 'Space Grotesk',sans-serif;pointer-events:none;color:"+color+";text-shadow:0 1px 6px rgba(0,0,0,.8)";
+  d.textContent=text;$(".stage").appendChild(d);return d;
+}
+function placeLabel(el,pos){
+  const v=pos.clone().project(cam);
+  el.style.left=(v.x*0.5+0.5)*canvas.clientWidth+6+"px";
+  el.style.top=(-v.y*0.5+0.5)*canvas.clientHeight-10+"px";
+  el.style.opacity=(v.z<1)?"1":"0";
+}
+// axis name labels
+const lx=makeLabel("x","#FFD54F"),ly=makeLabel("y","#66BB6A"),lz=makeLabel("z","#42A5F5");
+
+function arrow(from,dir,len,color,rad){
+  const g=new THREE.Group();from=from||new THREE.Vector3(0,0,0);
+  const dirN=dir.clone().normalize();
+  const cyl=new THREE.Mesh(
+    new THREE.CylinderGeometry(rad||0.045,rad||0.045,len-(rad||0.045)*4,10),
+    new THREE.MeshLambertMaterial({color}));
+  cyl.position.copy(dirN.clone().multiplyScalar(len/2));
+  const cone=new THREE.Mesh(
+    new THREE.ConeGeometry((rad||0.045)*2.6,(rad||0.045)*4.2,12),
+    new THREE.MeshLambertMaterial({color}));
+  cone.position.copy(dirN.clone().multiplyScalar(len-(rad||0.045)*2));
+  cone.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dirN);
+  g.add(cyl,cone);g.position.copy(from);
+  scene.add(g);return g;
+}
+// unit vectors
+const ui=arrow(null,new THREE.Vector3(1,0,0),1.4,C.x,0.05);
+const uj=arrow(null,new THREE.Vector3(0,1,0),1.4,C.y,0.05);
+const uk=arrow(null,new THREE.Vector3(0,0,1),1.4,C.z,0.05);
+const li=makeLabel("î","#FFD54F"),lj=makeLabel("ĵ","#66BB6A"),lk=makeLabel("k̂","#42A5F5");
+
+// demo point P(2,3,1.5) + walking path
+const P=new THREE.Vector3(2,3,1.5);
+const dot=new THREE.Mesh(new THREE.SphereGeometry(0.13,20,20),new THREE.MeshLambertMaterial({color:C.hot}));
+scene.add(dot);
+const pLabel=makeLabel("P (2, 3, 1.5)","#EF5350");
+// projection dashed lines
+function dashed(a,b,color){
+  const g=new THREE.BufferGeometry().setFromPoints([a,b]);
+  const m=new THREE.LineDashedMaterial({color,dashSize:0.14,gapSize:0.1,transparent:true});
+  const l=new THREE.Line(g,m);l.computeLineDistances();scene.add(l);return l;
+}
+const dproj=[
+  dashed(P,new THREE.Vector3(P.x,0,P.z),C.hot),
+  dashed(new THREE.Vector3(P.x,0,0),new THREE.Vector3(P.x,P.y,0),C.muted),
+  dashed(new THREE.Vector3(0,P.y,0),new THREE.Vector3(P.x,P.y,0),C.muted),
+  dashed(new THREE.Vector3(P.x,P.y,0),P,C.muted),
+];
+// the vector arrow to P
+const vp=arrow(null,P.clone().normalize(),P.length(),C.hot,0.05);
+const vLabel=makeLabel("x·î + y·ĵ + z·k̂","#EF5350");
+
+// tip-to-tail addition arrows for chapter 4: 2·î, then +3·ĵ, then +1.5·k̂
+const add1=arrow(new THREE.Vector3(0,0,0),new THREE.Vector3(1,0,0),2,C.x,0.05);
+const add2=arrow(new THREE.Vector3(2,0,0),new THREE.Vector3(0,1,0),3,C.y,0.05);
+const add3=arrow(new THREE.Vector3(2,3,0),new THREE.Vector3(0,0,1),1.5,C.z,0.05);
+const a1=makeLabel("2·î","#FFD54F"),a2=makeLabel("3·ĵ","#66BB6A"),a3=makeLabel("1.5·k̂","#42A5F5");
+
+// right-hand rule curl (chapter 1): arc from +x curling toward +y around z
+const curlGeo=new THREE.TubeGeometry(
+  new THREE.CatmullRomCurve3([
+    new THREE.Vector3(1.3,0.15,0),new THREE.Vector3(1.05,0.6,0.45),
+    new THREE.Vector3(0.55,1.0,0.7),new THREE.Vector3(0.1,1.05,0.15),
+    new THREE.Vector3(0.12,0.6,-0.35)
+  ]),32,0.03,8,false);
+const curl=new THREE.Mesh(curlGeo,new THREE.MeshLambertMaterial({color:C.hot}));
+scene.add(curl);
+const curlLabel=makeLabel("x × y → z (right-hand rule)","#EF5350");
+
+// walk-path markers (small spheres that light up as the walk proceeds)
+const steps=[
+  new THREE.Vector3(0,0,0),new THREE.Vector3(2,0,0),new THREE.Vector3(2,3,0),P
+];
+
+// chapters
+const chapters=[
+ {title:"1 · Three number lines, one origin",
+  cap:"Three axes, each perpendicular to the other two",
+  body:`<p>Start with three ordinary number lines, pinned at a shared zero — the <b>origin</b>. What makes it 3D is that each line is perpendicular to the other two: yellow runs east-west, green runs north-south, blue runs up-down.</p>
+  <p>Drag the view. No angle flattens them into one plane — that's the whole trick.</p>`,
+  take:"3D isn't 2D plus a line; it's three mutually perpendicular scales sharing one origin.",
+  build(t){
+    ui.visible=uj.visible=uk.visible=vp.visible=dot.visible=false;
+    li.style.opacity=lj.style.opacity=lk.style.opacity=pLabel.style.opacity=vLabel.style.opacity="0";
+    dproj.forEach(d=>d.visible=false);
+    ui.scale.setScalar(0.001);uj.scale.setScalar(0.001);uk.scale.setScalar(0.001);
+    // right-hand rule curl: draws in over the first half of t
+    const reveal=Math.min(1,t*2);
+    curl.visible=true;
+    curl.scale.setScalar(0.001+reveal*0.999);
+    curlLabel.style.opacity=reveal.toString();
+    add1.visible=add2.visible=add3.visible=false;
+    a1.style.opacity=a2.style.opacity=a3.style.opacity="0";
+  }},
+ {title:"2 · A point is three numbers",
+  cap:"Walk 2 along x, then 3 along y, then 1.5 along z → P(2, 3, 1.5)",
+  body:`<p>To reach the point <b style="color:var(--hot)">P(2,&thinsp;3,&thinsp;1.5)</b>: walk <b style="color:var(--x)">2 units along x</b>, then <b style="color:var(--y)">3 units along y</b>, then <b style="color:var(--z)">1.5 units up z</b>. The dashed lines drop P onto each axis — that's how you read a coordinate off in reverse.</p>
+  <p>Order doesn't matter for where you land, but the walk shows what each number <i>does</i>.</p>`,
+  take:"(x, y, z) is a set of walking directions: one distance per axis.",
+  build(t){
+    // full construction
+    ui.visible=uj.visible=uk.visible=vp.visible=dot.visible=true;
+    dproj.forEach(d=>d.visible=true);
+    li.style.opacity=lj.style.opacity=lk.style.opacity="1";
+    pLabel.style.opacity="1";vLabel.style.opacity="1";
+    ui.scale.setScalar(1);uj.scale.setScalar(1);uk.scale.setScalar(1);
+    // walk: t in [0,1] traces origin→x→y→z path
+    const seg=Math.min(2.999,t*3),i=Math.floor(seg),f=seg-i;
+    const a=steps[i],b=steps[Math.min(i+1,3)];
+    dot.position.copy(a.clone().lerp(b,f));
+    // projection lines only once the walk is done
+    const done=t>=1;
+    dproj.forEach(d=>d.material.opacity=done?0.8:0);
+    vp.visible=done;
+    vLabel.style.opacity=done?"1":"0";
+  }},
+ {title:"3 · î, ĵ, k̂ — the alphabet of space",
+  cap:"Unit arrows of length 1; scale them, then add",
+  body:`<p>Each axis gets a unit arrow of length 1: <b style="color:var(--x)">î</b>, <b style="color:var(--y)">ĵ</b>, <b style="color:var(--z)">k̂</b>. They're the alphabet. To build any vector, scale each letter by its coordinate and add the three arrows <i>tip-to-tail</i>: the pink arrow is <span class="formula" style="display:inline;font-size:15px"><b class="ix">2·î</b> + <b class="iy">3·ĵ</b> + <b class="iz">1.5·k̂</b></span>.</p>
+  <p>Change one number and exactly one arrow changes length — the axes never move.</p>`,
+  take:"A vector is a recipe: scale the unit arrows, stack them tip-to-tail.",
+  build(t){
+    ui.visible=uj.visible=uk.visible=dot.visible=true;
+    dproj.forEach(d=>d.visible=true);
+    pLabel.style.opacity="1";vLabel.style.opacity="1";
+    li.style.opacity=lj.style.opacity=lk.style.opacity="1";
+    // pulses: î scaled 2, ĵ scaled 3, k̂ scaled 1.5 (breathing with t)
+    ui.scale.setScalar(2+0.12*Math.sin(t*6.28));
+    uj.scale.setScalar(3+0.12*Math.sin(t*6.28+2.1));
+    uk.scale.setScalar(1.5+0.08*Math.sin(t*6.28+4.2));
+    dot.position.copy(P);
+    dproj.forEach(d=>d.material.opacity=0.8);
+    vp.visible=true;
+    curl.visible=false;curlLabel.style.opacity="0";
+    add1.visible=add2.visible=add3.visible=false;
+    a1.style.opacity=a2.style.opacity=a3.style.opacity="0";
+  }},
+ {title:"4 · Adding vectors, tip to tail",
+  cap:"2·î lands at (2,0,0); add 3·ĵ from its tip; add 1.5·k̂ — you arrive at P",
+  body:`<p>Adding is walking the pieces one after another. Start at the origin: <b style="color:var(--x)">2·î</b> lands at (2,&thinsp;0,&thinsp;0). From <i>its tip</i>, lay down <b style="color:var(--y)">3·ĵ</b> — now at (2,&thinsp;3,&thinsp;0). From that tip, rise <b style="color:var(--z)">1.5·k̂</b> — and you've arrived exactly at P.</p>
+  <p>The pink arrow from start to finish is the <i>sum</i>: order doesn't matter, the pieces chain to the same point.</p>`,
+  take:"Addition = chain the scaled unit arrows tip-to-tail; the shortcut from start to end is the sum.",
+  build(t){
+    ui.visible=uj.visible=uk.visible=dot.visible=true;
+    dproj.forEach(d=>d.visible=true);
+    pLabel.style.opacity="1";vLabel.style.opacity="1";
+    li.style.opacity=lj.style.opacity=lk.style.opacity="1";
+    ui.scale.setScalar(1);uj.scale.setScalar(1);uk.scale.setScalar(1);
+    dot.position.copy(P);
+    dproj.forEach(d=>d.material.opacity=0.8);
+    vp.visible=true;
+    curl.visible=false;curlLabel.style.opacity="0";
+    // reveal the three tip-to-tail arrows one by one
+    add1.visible=add2.visible=add3.visible=true;
+    add1.scale.setScalar(Math.min(1,t*3));
+    add2.scale.setScalar(Math.min(1,Math.max(0,t*3-1)));
+    add3.scale.setScalar(Math.min(1,Math.max(0,t*3-2)));
+    a1.style.opacity=t>=1/3?"1":"0";
+    a2.style.opacity=t>=2/3?"1":"0";
+    a3.style.opacity=t>=1?"1":"0";
+  }},
+];
+// state
+let ci=0,tAnim=0,target=1,playing=true;
+const dots=$("dots");
+chapters.forEach(()=>dots.appendChild(document.createElement("i")));
+function render(i){
+  $("chapTitle").innerHTML=chapters[i].title;
+  $("chapBody").innerHTML=chapters[i].body;
+  $("chapTake").textContent=chapters[i].take;
+  $("caption").textContent=chapters[i].cap;
+  [...dots.children].forEach((d,k)=>d.classList.toggle("on",k===i));
+  $("prev").disabled=i===0;$("next").disabled=i===chapters.length-1;
+  tAnim=0;target=1;playing=!reduced;
+  chapters[i].build(reduced?1:0);
+}
+$("prev").onclick=()=>{if(ci>0){ci--;render(ci)}};
+$("next").onclick=()=>{if(ci<chapters.length-1){ci++;render(ci)}};
+
+function resize(){
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+}
+addEventListener("resize",resize);
+
+let last=performance.now();
+function frame(now){
+  const dt=(now-last)/1000;last=now;
+  if(playing&&!drag){
+    tAnim=Math.min(1,tAnim+dt/3.2);
+    chapters[ci].build(tAnim);
+  }
+  yaw+=(tyaw-yaw)*0.12;pitch+=(tpitch-pitch)*0.12;dist+=(tdist-dist)*0.12;
+  aimCam();
+  lx.textContent="x";placeLabel(lx,new THREE.Vector3(5.2,0,0));
+  placeLabel(ly,new THREE.Vector3(0,5.2,0));placeLabel(lz,new THREE.Vector3(0,0,5.2));
+  placeLabel(li,new THREE.Vector3(2.1,0,0.35).multiplyScalar(ui.scale.x/1));
+  placeLabel(lj,new THREE.Vector3(0.35,uj.scale.y*1.4,0));
+  placeLabel(lk,new THREE.Vector3(0,0,uk.scale.z*1.4+0.3));
+  placeLabel(pLabel,P.clone().add(new THREE.Vector3(0.25,0.3,0)));
+  placeLabel(vLabel,P.clone().multiplyScalar(0.55).add(new THREE.Vector3(0.5,-0.35,0)));
+  placeLabel(a1,new THREE.Vector3(1,0.3,0));
+  placeLabel(a2,new THREE.Vector3(2.35,1.5,0));
+  placeLabel(a3,new THREE.Vector3(2.35,3,0.8));
+  placeLabel(curlLabel,new THREE.Vector3(0.7,1.3,0.5));
+  renderer.render(scene,cam);
+  requestAnimationFrame(frame);
+}
+render(0);resize();requestAnimationFrame(frame);
+</script>

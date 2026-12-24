@@ -1,0 +1,17 @@
+[Unit]
+Description=Eligibility private pages (sheet + exception queue)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/eligibility-nightly
+EnvironmentFile=/etc/eligibility/elig.env
+ExecStart=/opt/eligibility-nightly/.venv/bin/python run.py serve --host 127.0.0.1 --port 8080
+Restart=always
+RestartSec=5
+User=eligibility
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
