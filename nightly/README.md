@@ -17,7 +17,7 @@ colour-coded sheet at 6am → watchdog on payers and on the run itself.
 
 ## 1. The four statuses (and the exact rule that picks one)
 
-Status comes from `elig/classify.py` only. It is a pure function — no network, no clock —
+Status comes from `elig/classify.py` only. It is a pure function, no network, no clock , 
 and it is what the tests hammer hardest. **Rules are evaluated in this order; first match wins.**
 
 | # | Condition | Status |
@@ -40,7 +40,7 @@ Two deliberate choices worth knowing:
 * **Anything unreadable is `CANNOT_VERIFY`.** There is no code path that turns a missing
   field, an unrecognised portal wording, or an unparsed payload into a status.
 
-`attempt` is capped at 2 (initial + one retry). Only mechanical failures retry —
+`attempt` is capped at 2 (initial + one retry). Only mechanical failures retry , 
 timeouts, network, HTTP errors, unparsed bodies, portal layout races. A payer *answer*
 (including RATE_LIMIT, AUTH_ERROR, SUBSCRIBER_NOT_FOUND) never retries; it needs a human.
 
@@ -119,13 +119,13 @@ One JSON file per office in `config/offices/<id>.json` (see `example.json`):
 * `payer_id` is the **clearinghouse** payer code (DentalXChange payer list), not the name.
   Without it the API can only try the payer name.
 * `api: false` forces the portal channel for that payer.
-* `selectors` overrides the generic Playwright selectors per payer — a portal redesign is a
+* `selectors` overrides the generic Playwright selectors per payer, a portal redesign is a
   config change, not a code change.
 * `csv_path` is optional. If the OD API key cannot read `patplans`/`insurances`, export the
   CSV and the intake merges it: **CSV fills gaps, it never blanks a field the API provided.**
 
 CSV headers are alias-matched (case, spaces and underscores ignored):
-`last name, first name, dob, payer, member id, group #, appointment date, patnum` —
+`last name, first name, dob, payer, member id, group #, appointment date, patnum` , 
 plus variants like `subscriber id`, `carrier`, `birthdate`, `chart number`.
 
 ---
@@ -182,13 +182,13 @@ edits, so an 11:40pm correction is already in the 6am PDF.
 
 ## 8. Watchdog semantics
 
-* **Payer failure rate** — per office, per payer, trailing `ELIG_WD_WINDOW_DAYS` (7) days.
+* **Payer failure rate**, per office, per payer, trailing `ELIG_WD_WINDOW_DAYS` (7) days.
   If `attempts ≥ ELIG_WD_MIN_SAMPLE` (5) and `failures/attempts > ELIG_WD_THRESHOLD` (30%),
   you get a warning **and** that payer's portal automation is disabled in `portal_state`.
   Re-enable deliberately: there is no auto-re-enable, so a broken portal cannot burn a week.
   *Check first:* the portal selector or the office's portal password. Then
   `sqlite3 data/elig.db "UPDATE portal_state SET enabled=1 WHERE payer_key='metlife'"`.
-* **Missed run** — no `runs` row with `status='completed'` inside `ELIG_MISSED_RUN_HOURS` (20)
+* **Missed run**, no `runs` row with `status='completed'` inside `ELIG_MISSED_RUN_HOURS` (20)
   → critical alert, sent before the office opens. A crashed run alerts too.
 
 Both are `python run.py watchdog`; alerts go to SMTP + webhook and are always appended to
@@ -201,7 +201,7 @@ Both are `python run.py watchdog`; alerts go to SMTP + webhook and are always ap
 Stored: demographics + member/group IDs, payer response (normalised), benefit lines,
 the raw payer payload (`checks.raw_payload`), failure messages, portal screenshots.
 
-* Nothing is written to logs except ids, statuses and error classes — credentials are
+* Nothing is written to logs except ids, statuses and error classes, credentials are
   never logged (`util.redact` exists for this) and requests are built from env at call time.
 * `checks.raw_payload` and screenshots are the PHI-heaviest artefacts:
   `python run.py purge --days 30` deletes old sheets/shots and nulls old raw payloads.
@@ -236,17 +236,17 @@ mapping, and that an Open Dental key without insurance permission degrades to bl
 These are the only places where the real world can differ from the code; each is isolated
 behind one module so a fix is local:
 
-1. **DXC field mapping** — request/response shape matches the published XConnect v2.8
+1. **DXC field mapping**, request/response shape matches the published XConnect v2.8
    reference (`patient`/`provider`/`payer`, `benefitInformation.coInsurance`,
    `copayment`, `planBenefits.deductible`, `limitationAndMaximum`, `exclusion`,
    `notCovered`). Run your sandbox credentials against **one** patient and diff
    `checks.raw_payload` before turning on a full office.
-2. **Open Dental insurance permissions** — `/appointments` and `/patients` are enough to
+2. **Open Dental insurance permissions**, `/appointments` and `/patients` are enough to
    build the worklist, but member ID and group # need `patplans` / `insurances` /
    `insurplans` on the customer key. If your key is read-restricted, use the CSV column
    path instead; the row then goes to `NEEDS_ATTENTION` with `missing_member_id` rather
    than being verified on incomplete data.
-3. **Portal selectors** — per payer, in config. Record one manual session per payer, then
+3. **Portal selectors**, per payer, in config. Record one manual session per payer, then
    set `selectors`. Until then those payers land in `CANNOT_VERIFY` (which is the correct
    answer for "we could not read it").
 
