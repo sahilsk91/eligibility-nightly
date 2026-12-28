@@ -77,4 +77,10 @@ The portal fallback depends on CSS selectors. Payers redesign their portals, and
 
 The web server has a report token, not a full auth system. Put it behind a reverse proxy and give each office a long random `report_token`. Do not put real patient data in a public demo, and treat the SQLite file as protected health information.
 
-No tests are committed in this repo yet. The status rules are written to be tested, but the test suite never made it out of the working directory.
+The test suite lives in `nightly/tests/` and runs with no network or credentials:
+
+```bash
+cd nightly && python3 -m unittest discover -s tests -t . -q
+```
+
+85 tests cover the classification rules, HTTP adapters against a local stub, parsers, workflow flow, and the watchdog. Live payer integrations remain unverified; the tests exercise deterministic responses.
